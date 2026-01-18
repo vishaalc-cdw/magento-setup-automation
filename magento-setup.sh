@@ -369,6 +369,15 @@ fi
 # -----------------------------
 read -rp "Do you want to create a database for Magento? (y/n, default n): " create_db
 
+read -rp "Database name (default: magento2): " db_name
+db_name=${db_name:-magento2}
+
+read -rp "Database user (default: magento): " db_user
+db_user=${db_user:-magento}
+
+read -rp "Database user password (default: password): " db_password
+db_password=${db_password:-password}
+
 if [[ "$create_db" =~ ^[Yy]$ ]]; then
     if ! check_service_status "mysql" && ! check_service_status "mysql@${mysql_version}"; then
         printf "%b\n" "${RED}MySQL service is not running. Please start it first.${RESET}"
@@ -378,15 +387,6 @@ if [[ "$create_db" =~ ^[Yy]$ ]]; then
 
     read -rp "Does MySQL root user have a password? (y/n, default n): " root_has_password
     root_has_password=${root_has_password:-n}
-
-    read -rp "Database name (default: magento2): " db_name
-    db_name=${db_name:-magento2}
-
-    read -rp "Database user (default: magento): " db_user
-    db_user=${db_user:-magento}
-
-    read -rp "Database user password (default: password): " db_password
-    db_password=${db_password:-password}
 
     if [[ "$root_has_password" =~ ^[Yy]$ ]]; then
         read -rsp "Enter MySQL root password: " root_password
@@ -414,7 +414,6 @@ MYSQL_SCRIPT
 else
     printf "%b\n" "${YELLOW}Skipping database creation${RESET}"
 fi
-
 
 # -----------------------------
 # Add localhost entry
