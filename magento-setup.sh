@@ -312,24 +312,43 @@ fi
 # -----------------------------
 # Magento project via Composer
 # -----------------------------
-read -rp "Enter Magento project directory (default: magento2): " project_dir
-project_name=${project_dir:-magento2}
-TARGET_DIR="$HOME/Documents/magento-projects/${project_name}"
+read -rp "Do you want to create a new Magento project? (y/n, default y): " create_project
+create_project=${create_project:-y}
 
-mkdir -p "$HOME/Documents/magento-projects"
+TARGET_DIR=""
+project_name=""
 
-if [ -d "$TARGET_DIR" ] && [ "$(ls -A "$TARGET_DIR" 2>/dev/null)" ]; then
-    printf "%b\n" "${YELLOW}Directory ${TARGET_DIR} is not empty. Skipping Magento installation.${RESET}"
-else
-    printf "%b\n" "${GREEN}Creating Magento project at ${TARGET_DIR}...${RESET}"
-    if composer create-project \
-        --repository=https://repo.magento.com/ \
-        magento/project-community-edition \
-        "$TARGET_DIR"; then
-        printf "%b\n" "${GREEN}Magento project created at ${TARGET_DIR}${RESET}"
+if [[ "$create_project" =~ ^[Yy]$ ]]; then
+    read -rp "Enter Magento project directory (default: magento2): " project_dir
+    project_name=${project_dir:-magento2}
+    TARGET_DIR="$HOME/Documents/magento-projects/${project_name}"
+
+    mkdir -p "$HOME/Documents/magento-projects"
+
+    if [ -d "$TARGET_DIR" ] && [ "$(ls -A "$TARGET_DIR" 2>/dev/null)" ]; then
+        printf "%b\n" "${YELLOW}Directory ${TARGET_DIR} is not empty. Skipping Magento installation.${RESET}"
     else
-        printf "%b\n" "${RED}Failed to create Magento project. Please check your Composer credentials.${RESET}"
-        exit 1
+        printf "%b\n" "${GREEN}Creating Magento project at ${TARGET_DIR}...${RESET}"
+        if composer create-project \
+            --repository=https://repo.magento.com/ \
+            magento/project-community-edition \
+            "$TARGET_DIR"; then
+            printf "%b\n" "${GREEN}Magento project created at ${TARGET_DIR}${RESET}"
+        else
+            printf "%b\n" "${RED}Failed to create Magento project. Please check your Composer credentials.${RESET}"
+            exit 1
+        fi
+    fi
+    
+else 
+    read -rp "Enter the absolute path of the existing Magento project: " existing_path
+    TARGET_DIR="${existing_path}"
+    read -rp "Enter Magento project name (default: magento2): " project_name
+    project_name=${project_name:-magento2}
+
+    if [ ! -d "$TARGET_DIR" ]; then
+        printf "%b\n" "${RED}Directory ${TARGET_DIR} does not exist. Exiting.${RESET}"
+        exit 1 
     fi
 fi
 
@@ -375,8 +394,7 @@ db_name=${db_name:-magento2}
 read -rp "Database user (default: magento): " db_user
 db_user=${db_user:-magento}
 
-read -rp "Database user password (default: password): " db_password
-db_password=${db_password:-password}
+read -rp "Database user password: " db_password
 
 if [[ "$create_db" =~ ^[Yy]$ ]]; then
     if ! check_service_status "mysql" && ! check_service_status "mysql@${mysql_version}"; then
@@ -398,7 +416,7 @@ if [[ "$create_db" =~ ^[Yy]$ ]]; then
     fi
 
     if "${MYSQL_CMD[@]}" <<MYSQL_SCRIPT
-CREATE DATABASE IF NOT EXISTS \`${db_name}\`;
+CREATE DATABASE IF NOT EXISTS ${db_name};
 FLUSH PRIVILEGES;
 CREATE USER IF NOT EXISTS '${db_user}'@'localhost' IDENTIFIED BY '${db_password}';
 GRANT ALL PRIVILEGES ON ${db_name}.* TO '${db_user}'@'localhost';
@@ -429,26 +447,71 @@ else
 fi
 
 #-----------------------------
-# Install Opensearch
+# Install Opensearch / Elasticsearch7
 #-----------------------------
-if ! brew list opensearch >/dev/null 2>&1; then
-    printf "%b\n" "${GREEN}Installing Opensearch...${RESET}"
-    brew install opensearch
-    brew services start opensearch
-else
-    printf "%b\n" "${YELLOW}Opensearch is already installed.${RESET}"
+read -rp "Do you want to install Opensearch/Elasticsearch7? (Type opensearch for Opensearch, elasticsearch7 for Elasticsearch7, N to skip): " search_engine
+while true; do
+    if [[ "$search_engine" == "opensearch" || "$search_engine" == "elasticsearch7" || "$search_engine" == "N" ]]; then
+        break
+    else
+        printf "%b\n" "${RED}Invalid input. Please type opensearch for Opensearch or elasticsearch for Elasticsearch7.${RESET}"
+        read -rp "Do you want to install Opensearch/Elasticsearch7? (Type opensearch for Opensearch, elasticsearch for Elasticsearch7): " search_engine
+    fi
+done
+
+if [[ "$search_engine" == "opensearch" ]]; then
+    if ! brew list opensearch >/dev/null 2>&1; then
+        printf "%b\n" "${GREEN}Installing Opensearch...${RESET}"
+        brew install opensearch
+        brew services start opensearch
+    else
+        printf "%b\n" "${YELLOW}Opensearch is already installed.${RESET}"
+    fi
+elif [[ "$search_engine" == "elasticsearch" ]]; then
+    printf "%b\n" "${GREEN}Installing Elasticsearch7...${RESET}"
+    curl -O https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-7.17.18-darwin-x86_64.tar.gz
+    curl https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-7.17.18-darwin-x86_64.tar.gz.sha512 | shasum -a 512 -c -
+    tar -xzf elasticsearch-7.17.18-darwin-x86_64.tar.gz
+    cd elasticsearch-7.17.18
+    bin/elasticsearch &
+    cd ..
+    printf "%b\n" "${GREEN}Elasticsearch7 installed and started.${RESET}"
 fi
 
 #-----------------------------
 # Install magento 
 #-----------------------------
-printf "%b\n" "${GREEN}Installing Magento sample data...${RESET}"
+printf "%b\n" "${GREEN}Installing Magento data...${RESET}"
 cd "$TARGET_DIR" || exit 1
+
+if [[ ! "$create_project" =~ ^[Yy]$ ]]; then
+    read -rp "Enter magento public key: " magento_public_key
+    read -rp "Enter magento private key: " magento_private_key
+    cat <<EOF > auth.json
+{
+    "http-basic": {
+        "repo.magento.com": {
+            "username": "${magento_public_key}",
+            "password": "${magento_private_key}"
+        }
+    }
+}
+EOF
+composer install 
+fi
 
 read -rp "Enter admin username (default: admin): " admin_user
 admin_user=${admin_user:-admin}
 read -rp "Enter admin password (default: admin123): " admin_password
 admin_password=${admin_password:-admin123}
+read -rp "Enter search engine to use (opensearch/elasticsearch7, default: opensearch): " search_engine_to_use
+search_engine_to_use=${search_engine_to_use:-opensearch}
+magento_search_engine_prefix=""
+if [[ "$search_engine_to_use" == "elasticsearch7" ]]; then
+  magento_search_engine_prefix="elasticsearch"
+else
+  magento_search_engine_prefix="opensearch"
+fi
 
 bin/magento setup:install \
 --base-url="http://${SERVER_DOMAIN}:${apache_port}" \
@@ -465,11 +528,11 @@ bin/magento setup:install \
 --currency=USD \
 --timezone=America/Chicago \
 --use-rewrites=1 \
---search-engine=opensearch \
---opensearch-host=localhost \
---opensearch-port=9200 \
---opensearch-index-prefix=${SERVER_DOMAIN} \
---opensearch-timeout=15
+--search-engine=${search_engine_to_use} \
+--${magento_search_engine_prefix}-host=localhost \
+--${magento_search_engine_prefix}-port=9200 \
+--${magento_search_engine_prefix}-index-prefix=${SERVER_DOMAIN} \
+--${magento_search_engine_prefix}-timeout=15
 
 bin/magento config:set web/secure/use_in_frontend 0
 bin/magento config:set web/secure/use_in_adminhtml 0
