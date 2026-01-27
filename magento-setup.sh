@@ -82,7 +82,7 @@ while true; do
 done
 
 if ! brew list php@"$php_version" >/dev/null 2>&1; then
-    printf "%b\n" "${GREEN}Installing PHP %s...${RESET}" "$php_version"
+    printf "%b\n" "${GREEN}Installing PHP ${php_version}...${RESET}"
     brew install php@"$php_version"
     brew services restart php@"$php_version"
     brew link --overwrite --force php@${php_version}
@@ -226,7 +226,7 @@ printf "%b\n" "${GREEN}Apache user/group set to $CURRENT_USER/staff${RESET}"
 # Change Apache port (optional)
 # -----------------------------
 apache_port=8080
-printf "%b\n" "${YELLOW}Warning: Changing Apache port will require using port number in URL (e.g., http://localhost:PORT)${RESET}"
+printf "%b\n" "${YELLOW}Warning: Change Apache port to 80 or else will have to include port number in URL (e.g., http://localhost:PORT)${RESET}"
 read -rp "Change Apache port? (y/n, default n): " change_port
 if [[ "$change_port" =~ ^[Yy]$ ]]; then
     read -rp "Enter port (default 8080): " new_port
