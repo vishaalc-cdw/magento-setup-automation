@@ -124,4 +124,13 @@ When the script prompts for the database name, ensure it matches the prepared da
 - Database setup from SQL dumps
     
 - Ability to install specific Magento versions
+
+## Screenshots
+![Script running on a fresh VM](https://github.com/user-attachments/assets/e188123e-34a9-4b2d-943d-c8dbc63fc4d1)
+
+<p align="center">
+  <em>Script running on a fresh VM</em>
+</p>
+
+
     
